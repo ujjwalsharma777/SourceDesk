@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SourceDesk · Research workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 "Segoe UI",sans-serif;color:#1d302d;background:#fff;display:grid;grid-template-columns:252px 1fr 290px;height:100dvh}
+aside,section{padding:24px 18px;overflow:auto;background:#f3f6f3}section{background:#fafbf9;border-left:1px solid #e6ebe6}
+b{font-size:21px;letter-spacing:-.9px}i{display:inline-block;background:#115848;color:#d5faad;padding:2px 9px;border-radius:10px;font:bold 24px Georgia;margin-right:9px}
+button,select,label{cursor:pointer;font:inherit;font-size:14px;color:inherit;border:1px solid #dce3df;background:white;border-radius:10px;padding:10px 13px;text-align:left}
+aside button,label,section button{display:block;width:100%;margin:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+aside button{background:none;border-color:transparent}button:hover,label:hover,.active{background:#dfeae4}button:disabled{opacity:.55;cursor:wait}
+#new,form button{background:#115848;color:white;font-weight:600}#new{margin:28px 0}h3,small{font:600 11px/1.6 'Segoe UI',sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:#637971}h3{margin:27px 0 10px}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}header{padding:19px 5%;border-bottom:1px solid #edf0ee;font-weight:600}
+#feed{overflow:auto;flex:1;padding:22px 6%}#feed>div,form{max-width:750px;margin:0 auto}
+#hero{padding-top:10vh}h1{font:normal clamp(32px,3.5vw,52px)/1.12 Georgia;letter-spacing:-1.6px;margin:12px 0 26px}
+#hero button{margin:5px 0;width:100%;padding:15px}
+.question{background:#e6f1eb;border-radius:17px 17px 3px 17px;width:fit-content;max-width:90%;margin:16px 0 22px auto;padding:12px 18px}
+.reply,.question,article{white-space:pre-wrap;overflow-wrap:anywhere}.reply{font-size:17px;margin:10px 0}
+details{margin-bottom:30px}summary{cursor:pointer;color:#247062;font-size:14px}
+article{border:1px solid #e0e7e2;border-radius:12px;margin:9px 0;padding:14px;background:white;font-size:14px}article strong{display:block;color:#115848;margin-bottom:6px}
+p,#status{font-size:13px;color:#61736f}#bottom{padding:0 6% 16px}form{box-shadow:0 4px 24px #163f3010;border:1px solid #d7e1db;border-radius:19px;padding:13px}
+textarea{font:16px "Segoe UI",sans-serif;resize:none;border:0;width:100%;outline-color:#73b49b;padding:6px}
+select{border:none;background:#f3f6f3}#status{text-align:center;margin:8px 0 0}#files div{font-size:14px;padding:12px 0;border-bottom:1px solid #e2e8e4;overflow-wrap:anywhere}
+#files div:before{content:"▤";color:#287768;margin-right:10px}#clear{color:#80584a;margin-top:32px}
+@media(max-width:950px){body{grid-template-columns:200px 1fr}section{grid-column:1/-1}main,aside{height:85dvh}section{overflow:visible}}
+@media(max-width:650px){body{display:flex;flex-direction:column;height:auto}main{order:-1;min-height:88dvh}aside{height:auto}#hero{padding-top:0}}
+</style>
+<aside><b><i>≋</i>SourceDesk</b><button id="new">＋　New chat</button><h3>Recent chats</h3><div id="list"></div><button id="clear">Clear chat history</button></aside>
+<main><header>Research workspace <small>● Local · Qwen 3.5</small></header>
+<div id="feed"><div id="thread"></div></div>
+<div id="bottom"><form><textarea rows="2" aria-label="Question" required maxlength="500" placeholder="Ask your documents a question…"></textarea>
+<footer><select aria-label="Retrieval"><option>Semantic</option><option>Hybrid</option><option>Keyword</option></select><button>Send ↑</button></footer></form>
+<div id="status" role="status"></div></div></main>
+<section><b>Library</b><p id="count"></p><label>＋　Open documents<input hidden type="file" multiple accept=".pdf,.txt,.md" id="upload"></label>
+<button id="reset">Restore Orion demo</button><h3>Indexed files</h3><div id="files"></div>
+<h3>Storage</h3><p>ChromaDB stores passages locally. Each selection replaces the active library. Chats stay in this browser for each library.</p><p>Up to 10 PDF, TXT or MD files. 5 MB each, 20 MB combined.</p></section>
+<script>
+const $=s=>document.querySelector(s), q=$('textarea'), thread=$('#thread'), statusLine=$('#status')
+let chats=[],current=0,key='',demo=false
+function add(parent,tag,text,cls=''){
+ const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el
+}
+function save(){localStorage.setItem(key,JSON.stringify(chats))}
+function render(){
+ thread.replaceChildren();$('#list').replaceChildren()
+ chats.forEach((chat,i)=>{
+ add($('#list'),'button',chat[0]?.q||'New chat',current===i?'active':'').onclick=()=>{current=i;render()}
+ })
+ if(!chats[current].length){
+ const hero=add(thread,'div','');hero.id='hero'
+ add(hero,'small','Document assistant')
+ add(hero,'h1','What would you like to explore?')
+ for(const s of demo?['At what battery level should we head back?','What happens if it rains?','How long do we keep navigation logs?']:['What are the main points?','Which dates are mentioned?']){
+ add(hero,'button','↗　'+s).onclick=()=>{q.value=s;$('form').requestSubmit()}
+ }
+ }
+ for(const t of chats[current]){
+ add(thread,'div',t.q,'question')
+ add(thread,'small','SourceDesk   /   '+t.mode)
+ add(thread,'div',t.answer,'reply')
+ const d=add(thread,'details','')
+ add(d,'summary',t.hits.length+' retrieved passages')
+ if(t.query!==t.q)add(d,'p','Search question · '+t.query)
+ t.hits.forEach((h,i)=>{
+ const a=add(d,'article','')
+ add(a,'strong','['+(i+1)+']  '+h.file+'   ·   p. '+h.page)
+ add(a,'div',h.text)
+ add(a,'p',[t.mode!='Keyword'?'Cosine '+h.similarity:'',t.mode!='Semantic'?'BM25 '+h.bm25:''].filter(Boolean).join('  ·  '))
+ })
+ }
+ $('#feed').scrollTop=$('#feed').scrollHeight
+}
+function read(f){return new Promise((resolve,reject)=>{
+ const r=new FileReader();r.onload=()=>resolve({name:f.name,data:r.result.split(',')[1]});r.onerror=reject;r.readAsDataURL(f)
+})}
+async function run(path,body={}){
+ const lock=v=>document.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=v)
+ lock(true)
+ statusLine.textContent=path=='ask'?'Retrieving passages and writing an answer…':'Opening library…'
+ try{
+ const r=await fetch('/'+path,{method:'POST',body:JSON.stringify(body),headers:{'X-Desk':'1'}})
+ const data=await r.json()
+ if(data.error)throw Error(data.error)
+ if(path==='ask'){
+ const {answer,hits,query}=data
+ chats[current].push({q:body.q,mode:body.mode,answer,hits,query})
+ q.value='';render();save()
+ }else{
+ key=data.library;chats=JSON.parse(localStorage.getItem(key)||'[[]]');current=0
+ demo=data.files.includes('Field-plan.md')
+ $('#files').replaceChildren()
+ data.files.forEach(f=>add($('#files'),'div',f))
+ $('#count').textContent=data.files.length+' documents  ·  '+data.count+' passages'
+ render()
+ }
+ statusLine.textContent='Check citations before relying on an answer.'
+ }catch(e){statusLine.textContent=e.message}
+ finally{lock(false)}
+}
+$('form').onsubmit=e=>{e.preventDefault();if(key&&q.value.trim())run('ask',{q:q.value.trim(),mode:$('select').value,library:key,history:chats[current].slice(-3).map(({q,answer})=>({q,answer}))})}
+q.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();$('form').requestSubmit()}}
+$('#new').onclick=()=>{if(chats[0]?.length)chats.unshift([]);current=0;q.value='';render();q.focus()}
+$('#clear').onclick=()=>{if(key&&confirm('Clear chats for this library?')){chats=[[]];current=0;save();render()}}
+$('#reset').onclick=()=>run('reset')
+$('#upload').onchange=async e=>{
+ const files=[...e.target.files];e.target.value=''
+ if(files.length>10||files.reduce((n,f)=>n+f.size,0)>20000000){statusLine.textContent='Select up to 10 files totaling 20 MB.';return}
+ if(files.length)run('upload',await Promise.all(files.map(read)))
+}
+run('info')
+</script></html>
